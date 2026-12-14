@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
-const DEFAULT_REPO = 'https://github.com/PritamHazra2708/The-Biriyani-Canteen'
 const RECENT_ANALYSIS_IDS_KEY = 'repoguardian.recentAnalysisIds'
 const MAX_RECENT_ANALYSES = 12
 
@@ -168,7 +167,7 @@ function Sidebar({ page, onNavigate, backendOnline, services, report }) {
 
 function App() {
   const [page, setPage] = useState('overview')
-  const [repoUrl, setRepoUrl] = useState(() => localStorage.getItem('repoguardian.repoUrl') || DEFAULT_REPO)
+  const [repoUrl, setRepoUrl] = useState('')
   const [report, setReport] = useState(null)
   const [history, setHistory] = useState([])
   const [services, setServices] = useState(null)
@@ -219,7 +218,7 @@ function App() {
     return () => { mounted = false }
   }, [refreshHistory])
 
-  useEffect(() => { localStorage.setItem('repoguardian.repoUrl', repoUrl) }, [repoUrl])
+  useEffect(() => { localStorage.removeItem('repoguardian.repoUrl') }, [])
 
   const findings = report?.findings || []
   const filteredFindings = useMemo(() => findings.filter(item => {
@@ -329,7 +328,7 @@ function App() {
 
         <form className="scan-card" onSubmit={runAnalysis}>
           <div className="scan-card-head"><div className="scan-icon"><Icon name="spark" size={19} /></div><div><strong>Start a repository review</strong><span>Six specialist agents. One clear engineering report.</span></div><div className="scan-engine"><span className="engine-dot" />{services?.gemini === 'configured' ? 'Gemini configured' : 'AI analysis ready'}</div></div>
-          <div className="scan-form-row"><div className="repo-input-wrap"><span className="github-mark">⌘</span><input aria-label="GitHub repository URL" type="url" required minLength="12" value={repoUrl} onChange={event => setRepoUrl(event.target.value)} placeholder="https://github.com/owner/repository" /></div><button type="submit" className="primary-button" disabled={Boolean(busy)}>{busy === 'analysis' ? <><span className="spinner" />Analyzing…</> : <>Analyze repository <Icon name="arrow" size={17} /></>}</button></div>
+          <div className="scan-form-row"><div className="repo-input-wrap"><span className="github-mark">⌘</span><input aria-label="GitHub repository URL" type="url" required minLength="12" value={repoUrl} onChange={event => setRepoUrl(event.target.value)} placeholder="Enter your GitHub repo URL" /></div><button type="submit" className="primary-button" disabled={Boolean(busy)}>{busy === 'analysis' ? <><span className="spinner" />Analyzing…</> : <>Analyze repository <Icon name="arrow" size={17} /></>}</button></div>
           <div className="scan-foot"><span><Icon name="shield" size={13} />Read-only analysis</span><span>Architecture · Code · Security · Testing · Docs · Dependencies</span><span>~1–3 minutes</span></div>
         </form>
 
