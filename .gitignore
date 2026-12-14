@@ -1,0 +1,22 @@
+backend/.env
+backend/venv/
+**/__pycache__/
+*.py[cod]
+backend/.env
+frontend/.env
+frontend/node_modules/
+frontend/dist/
+
+# Python
+venv/
+__pycache__/
+*.py[cod]
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Node
+node_modules/
+dist/
