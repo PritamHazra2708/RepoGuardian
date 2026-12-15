@@ -213,7 +213,11 @@ def _parse_json_text(text: str) -> dict | None:
     return value if isinstance(value, dict) else None
 
 
-async def _gemini_json(prompt: str, max_output_tokens: int = 3000) -> dict | None:
+async def _gemini_json(
+    prompt: str,
+    max_output_tokens: int = 3000,
+    timeout_seconds: float = 90.0,
+) -> dict | None:
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         return None
@@ -234,7 +238,7 @@ async def _gemini_json(prompt: str, max_output_tokens: int = 3000) -> dict | Non
         },
     }
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, connect=10.0)) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_seconds, connect=8.0)) as client:
             response = await client.post(
                 url,
                 headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
@@ -555,7 +559,7 @@ Dependency scan: {json.dumps(dependency_scan, ensure_ascii=False) if agent['id']
 
 {context}
 """
-    raw = await _gemini_json(prompt)
+    raw = await _gemini_json(prompt, max_output_tokens=1800, timeout_seconds=45.0)
     return _normalize_agent_result(agent["id"], raw) if raw else None
 
 
@@ -612,7 +616,7 @@ Repository: {json.dumps(snapshot.get('repository', {}), ensure_ascii=False)}
 Agent results: {json.dumps(agents, ensure_ascii=False)[:30_000]}
 Findings: {json.dumps(findings, ensure_ascii=False)[:35_000]}
 """
-    raw = await _gemini_json(prompt, max_output_tokens=1200)
+    raw = await _gemini_json(prompt, max_output_tokens=900, timeout_seconds=30.0)
     if not raw:
         return fallback
     normalized = {
@@ -629,13 +633,15 @@ Findings: {json.dumps(findings, ensure_ascii=False)[:35_000]}
 
 async def analyze_repository(repository_url: str) -> dict:
     snapshot = await inspect_github_repository(repository_url, include_source=True)
-    dependency_scan = await scan_dependencies(snapshot.get("files", []))
+    dependency_scan_task = asyncio.create_task(scan_dependencies(snapshot.get("files", [])))
 
     async def run_agent(agent: dict) -> dict:
         if agent["id"] == "dependencies":
+            dependency_scan = await dependency_scan_task
             fallback = _heuristic_dependencies(snapshot, dependency_scan)
         else:
             fallback = HEURISTIC_AGENTS[agent["id"]](snapshot)
+            dependency_scan = {}
         result = await _run_gemini_agent(agent, snapshot, dependency_scan)
         engine = "gemini" if result else "heuristic"
         selected = result or fallback
@@ -653,6 +659,7 @@ async def analyze_repository(repository_url: str) -> dict:
         }
 
     agent_results = await asyncio.gather(*(run_agent(agent) for agent in AGENTS))
+    dependency_scan = await dependency_scan_task
     findings = [
         finding for agent in agent_results for finding in agent["findings"]
     ]
@@ -845,7 +852,7 @@ User description: {description[:5000]}
 Finding: {json.dumps(finding, ensure_ascii=False)[:5000] if finding else 'None'}
 Suggested title: {fallback_title}
 """
-        raw = await _gemini_json(prompt, max_output_tokens=2400)
+        raw = await _gemini_json(prompt, max_output_tokens=1200, timeout_seconds=30.0)
         if raw and isinstance(raw.get("title"), str) and isinstance(raw.get("body"), str):
             issue_title = raw["title"].strip()[:200] or fallback_title[:200]
             issue_body = raw["body"].strip()[:12000] or fallback_body
