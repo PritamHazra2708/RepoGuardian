@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
-const RECENT_ANALYSIS_IDS_KEY = 'repoguardian.recentAnalysisIds'
+const RECENT_ANALYSIS_IDS_KEY = 'repoguardian.deviceRecentAnalysisIds.v2'
 const MAX_RECENT_ANALYSES = 12
 
 const NAV = [
@@ -59,9 +59,9 @@ function writeRecentAnalysisIds(ids) {
 function visibleRecentAnalyses(serverReports) {
   const savedIds = readRecentAnalysisIds()
   const reportsById = new Map(serverReports.map(report => [report.analysis_id, report]))
-  const visible = savedIds === null
-    ? serverReports
-    : savedIds.map(id => reportsById.get(id)).filter(Boolean)
+  // A new browser/device starts with an empty list. Only IDs explicitly saved
+  // by this browser are allowed into its Recents view.
+  const visible = (savedIds || []).map(id => reportsById.get(id)).filter(Boolean)
   writeRecentAnalysisIds(visible.map(report => report.analysis_id))
   return visible
 }
